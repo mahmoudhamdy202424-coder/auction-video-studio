@@ -9,12 +9,21 @@ import { sampleAnalysis } from "../shared/sample-analysis.js";
 import { makeThumb } from "./pdf.js";
 import { EDGE_VOICES } from "./tts.js";
 import { warmBundle } from "./render.js";
+import { authEnabled, loginGet, loginPost, logout, requireAuth } from "./auth.js";
 import { PORT, isBusy, startAnalysis, startExtractOnly, startRender } from "./pipeline.js";
 import { DATA_DIR, createProject, imagesDir, listProjects, loadProject, projectDir, saveProject } from "./store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.set("trust proxy", 1); // behind the hosting provider's HTTPS proxy
 app.use(express.json({ limit: "5mb" }));
+app.use(express.urlencoded({ extended: false, limit: "10kb" }));
+
+app.get("/healthz", (_req, res) => res.send("ok"));
+app.get("/login", loginGet);
+app.post("/login", loginPost);
+app.get("/logout", logout);
+app.use(requireAuth);
 
 const upload = multer({ dest: path.join(DATA_DIR, "..", "_uploads"), limits: { fileSize: 80 * 1024 * 1024 } });
 
@@ -31,6 +40,7 @@ app.use("/files/:id", (req: express.Request<{ id: string }>, res, next) => {
 app.get("/api/config", (_req, res) => {
   res.json({
     claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
+    auth: authEnabled(),
     elevenlabs: !!process.env.ELEVENLABS_API_KEY,
     edgeVoices: EDGE_VOICES,
     elevenVoice: process.env.ELEVENLABS_VOICE_ID || "",
@@ -182,5 +192,6 @@ await fs.mkdir(DATA_DIR, { recursive: true });
 await fs.mkdir(path.join(DATA_DIR, "..", "_uploads"), { recursive: true });
 app.listen(PORT, () => {
   console.log(`Auction Video Studio: http://localhost:${PORT}`);
+  if (!authEnabled()) console.warn("APP_PASSWORD is not set: the site is open to anyone who can reach it.");
   warmBundle();
 });

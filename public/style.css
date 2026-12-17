@@ -151,3 +151,4 @@ dialog::backdrop { background: rgba(0,0,0,0.6); }
   .top { padding: 14px; }
   .brand p { display: none; }
 }
+.top nav { display: flex; gap: 8px; align-items: center; }

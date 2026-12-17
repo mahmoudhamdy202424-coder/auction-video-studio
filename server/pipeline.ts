@@ -8,9 +8,11 @@ import { audioDuration, estimateSeconds, synthesize } from "./tts.js";
 import { renderVideo } from "./render.js";
 import { imagesDir, projectDir, saveProject, type Project } from "./store.js";
 import { FPS, type VideoProps } from "../shared/plan.js";
+import { RENDER_TOKEN } from "./auth.js";
 
 export const PORT = Number(process.env.PORT) || 3000;
-const BASE = process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${PORT}`;
+// the renderer (headless Chrome in this server) loads media from here
+const BASE = process.env.INTERNAL_BASE_URL || `http://127.0.0.1:${PORT}`;
 const running = new Set<string>();
 
 export const isBusy = (id: string) => running.has(id);
@@ -83,7 +85,7 @@ export function startExtractOnly(p: Project, after: (p: Project) => void) {
   });
 }
 
-const url = (p: Project, rel: string) => `${BASE}/files/${p.id}/${rel}`;
+const url = (p: Project, rel: string) => `${BASE}/files/${p.id}/${rel}?k=${RENDER_TOKEN}`;
 
 /** Step 3+4: voice-over per scene, then render the mp4. */
 export function startRender(p: Project) {

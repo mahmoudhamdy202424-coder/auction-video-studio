@@ -54,6 +54,29 @@ docker build -t auction-video-studio .
 docker run -p 3000:3000 --env-file .env -v $(pwd)/data:/app/data auction-video-studio
 ```
 
+## النشر على الإنترنت (للتجربة مع آخرين)
+
+الموقع محمي بكلمة سر عند ضبط `APP_PASSWORD`. **اضبطها دائمًا قبل نشر الرابط**، لأن كل تحليل يستهلك من رصيد حسابك في Claude API.
+
+### على Render (الأسهل)
+
+المشروع فيه ملف `render.yaml` جاهز:
+
+1. ادخل [render.com](https://render.com) وسجّل الدخول بحساب GitHub.
+2. اختر **New ← Blueprint**، ثم اختر مستودع `auction-video-studio`.
+3. سيطلب منك Render قيم المتغيرات:
+   - `ANTHROPIC_API_KEY`: مفتاح Claude API من [platform.claude.com](https://platform.claude.com).
+   - `APP_PASSWORD`: كلمة السر التي ستعطيها لأصدقائك.
+   - `ELEVENLABS_API_KEY`: اتركه فارغًا إن لم تستخدم ElevenLabs.
+4. اضغط **Apply**، وانتظر انتهاء البناء (حوالي 5–10 دقائق أول مرة).
+5. افتح الرابط الذي يعطيك إياه Render (مثل `https://auction-video-studio.onrender.com`) وأدخل كلمة السر.
+
+> **ملاحظة عن التكلفة:** إنتاج الفيديو يحتاج ذاكرة 2 جيجابايت تقريبًا، لذلك الملف يستخدم خطة **Standard** مع قرص 5 جيجابايت لحفظ المشاريع. الخطة المجانية (512 ميجابايت) لا تكفي لإنتاج الفيديو.
+
+### على أي سيرفر يدعم Docker (VPS، Railway، Fly.io...)
+
+استخدم الـ `Dockerfile`، واضبط المتغيرات `ANTHROPIC_API_KEY` و`APP_PASSWORD` و`SESSION_SECRET`، واربط مجلد `/app/data` بقرص دائم حتى لا تضيع المشاريع عند إعادة التشغيل. يحتاج السيرفر 2 جيجابايت ذاكرة على الأقل.
+
 ## الوضع التجريبي
 
 إن لم يكن لديك مفتاح API بعد، اختر «سيناريو تجريبي» عند رفع كتيب «أيقونة الرياض»: سيُستخرج كل شيء من الكتيب ويُستخدم سيناريو مكتوب مسبقًا بدل التحليل الآلي.

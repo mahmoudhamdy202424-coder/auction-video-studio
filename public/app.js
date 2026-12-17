@@ -39,6 +39,10 @@ let dirty = false;
 
 async function api(path, opts = {}) {
   const res = await fetch(path, opts);
+  if (res.status === 401) {
+    location.href = "/login";
+    throw new Error("سجّل الدخول أولًا");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
@@ -465,4 +469,5 @@ function openPicker(sceneIndex) {
 /* ------------------------------ boot ------------------------------ */
 
 config = await api("/api/config").catch(() => config);
+$("#logout").hidden = !config.auth;
 route();
