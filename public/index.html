@@ -38,10 +38,10 @@
           <textarea name="notes" rows="2" placeholder="مثال: ركّز على قرب الأرض من طريق الملك فهد، واجعل الفيديو 45 ثانية"></textarea>
         </label>
         <div class="row">
-          <label class="radio"><input type="radio" name="mode" value="ai" checked /> تحليل الكتيب بالذكاء الاصطناعي (Claude)</label>
+          <label class="radio"><input type="radio" name="mode" value="ai" checked /> تحليل الكتيب بالذكاء الاصطناعي (<span class="ai-name">Claude</span>)</label>
           <label class="radio"><input type="radio" name="mode" value="sample" /> سيناريو تجريبي (لكتيب «أيقونة الرياض» فقط — بدون مفتاح API)</label>
         </div>
-        <div class="warn" id="no-key" hidden>لم يتم ضبط مفتاح Claude API على الخادم (ANTHROPIC_API_KEY)؛ التحليل الآلي لن يعمل حتى يُضبط.</div>
+        <div class="warn" id="no-key" hidden>لم يتم ضبط مفتاح للذكاء الاصطناعي على الخادم (GEMINI_API_KEY أو ANTHROPIC_API_KEY)؛ التحليل الآلي لن يعمل حتى يُضبط.</div>
         <button class="btn primary" type="submit">ابدأ</button>
       </form>
     </section>

@@ -3,7 +3,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { extractImages, extractText } from "./pdf.js";
-import { analyzeBrochure } from "./analyze.js";
+import { aiName, analyzeBrochure } from "./analyze.js";
+import { GeminiError } from "./gemini.js";
 import { audioDuration, estimateSeconds, synthesize } from "./tts.js";
 import { renderVideo } from "./render.js";
 import { imagesDir, projectDir, saveProject, type Project } from "./store.js";
@@ -34,11 +35,17 @@ async function guard(p: Project, fn: () => Promise<void>) {
 }
 
 function describeError(e: unknown): string {
+  if (e instanceof GeminiError) {
+    if (e.status === 400 && /api key/i.test(e.message)) return "مفتاح Gemini API غير صالح (GEMINI_API_KEY).";
+    if (e.status === 403) return "مفتاح Gemini API لا يملك صلاحية لهذا النموذج أو الخدمة غير مفعّلة: " + e.message;
+    if (e.status === 429) return "تم تجاوز حد الاستخدام في Gemini API (الحد اليومي أو بالدقيقة)، حاول بعد قليل.";
+    return `خطأ من Gemini API (${e.status}): ${e.message}`;
+  }
   if (e instanceof Anthropic.AuthenticationError) return "مفتاح Claude API غير صالح أو غير مضبوط (ANTHROPIC_API_KEY).";
   if (e instanceof Anthropic.RateLimitError) return "تم تجاوز حد الاستخدام في Claude API، حاول بعد قليل.";
   if (e instanceof Anthropic.APIError) return `خطأ من Claude API (${e.status}): ${e.message}`;
   if (e instanceof Error && /Could not resolve authentication|apiKey|authToken/i.test(e.message))
-    return "لم يتم ضبط مفتاح Claude API. أضف ANTHROPIC_API_KEY في ملف .env أو استخدم السيناريو التجريبي.";
+    return "لم يتم ضبط مفتاح للذكاء الاصطناعي. أضف GEMINI_API_KEY أو ANTHROPIC_API_KEY، أو استخدم السيناريو التجريبي.";
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -56,7 +63,7 @@ export function startAnalysis(p: Project, notes?: string, skipExtract = false) {
       await fs.writeFile(path.join(projectDir(p.id), "text.txt"), await extractText(pdf));
     }
     p.status = "analyzing";
-    p.message = "Claude يحلل الكتيب ويكتب السيناريو...";
+    p.message = `${aiName()} يحلل الكتيب ويكتب السيناريو...`;
     p.error = null;
     await saveProject(p);
     const text = await fs.readFile(path.join(projectDir(p.id), "text.txt"), "utf8");

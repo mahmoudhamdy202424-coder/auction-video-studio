@@ -14,7 +14,7 @@ const SOURCE_LABEL = {
   upload: "صورة رفعها المستخدم",
 } as const;
 
-const SYSTEM = `أنت مخرج ومسوّق عقاري محترف تصنع فيديوهات ترويجية عمودية (9:16) قصيرة لمزادات العقارات في السعودية،
+export const SYSTEM = `أنت مخرج ومسوّق عقاري محترف تصنع فيديوهات ترويجية عمودية (9:16) قصيرة لمزادات العقارات في السعودية،
 بأسلوب الموشن جرافيك المستخدم لدى شركات المزادات: لقطات جوية، أرقام كبيرة متحركة، شارات، خريطة للمعالم المحيطة،
 ثم اسم المزاد، مواعيد البدء والإغلاق، وأرقام التواصل.
 
@@ -31,19 +31,62 @@ const SYSTEM = `أنت مخرج ومسوّق عقاري محترف تصنع في
    - مشهد schedule يعتمد على startDate/endDate، ومشهد contact على phones، ومشهد location على landmarks.
 4) theme: اقترح لونًا داكنًا للخلفية ولونًا مميزًا متناسقين مع هوية الكتيب (تباين جيد مع النص الأبيض).`;
 
-export async function analyzeBrochure(opts: {
+export type AnalyzeOpts = {
   pdfPath: string;
   text: string;
   images: ExtractedImage[];
   imagesDir: string;
   extraNotes?: string;
-}): Promise<Analysis> {
+};
+
+/** Which AI service analyzes brochures: AI_PROVIDER, else whichever key is set (Claude first). */
+export function aiProvider(): "claude" | "gemini" | null {
+  const forced = process.env.AI_PROVIDER?.toLowerCase();
+  const hasClaude = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  const hasGemini = !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
+  if (forced === "gemini" && hasGemini) return "gemini";
+  if (forced === "claude" && hasClaude) return "claude";
+  if (hasClaude) return "claude";
+  if (hasGemini) return "gemini";
+  return null;
+}
+
+export const aiName = () => (aiProvider() === "gemini" ? "Gemini" : "Claude");
+
+export function aiImages(images: ExtractedImage[]) {
+  // crops with drawn outlines first, then uploads, embedded photos, page renders
+  const order = { crop: 0, upload: 1, photo: 2, page: 3 } as const;
+  return [...images].sort((a, b) => order[a.source] - order[b.source]).slice(0, MAX_IMAGES_FOR_AI);
+}
+
+export const imageCaption = (img: ExtractedImage) =>
+  `صورة id=${img.id} (${SOURCE_LABEL[img.source]}، صفحة ${img.page}، ${img.width}x${img.height})`;
+
+export function finalPrompt(opts: AnalyzeOpts, forAi: ExtractedImage[]) {
+  return (
+    `النص المستخرج من الكتيب (للمساعدة في قراءة الأرقام بدقة):\n<brochure_text>\n${opts.text.slice(0, 60_000)}\n</brochure_text>\n\n` +
+    (opts.extraNotes ? `ملاحظات المستخدم: ${opts.extraNotes}\n\n` : "") +
+    `حلّل الكتيب واكتب السيناريو وفق التعليمات. معرّفات الصور المتاحة: ${forAi.map((i) => i.id).join(", ")}`
+  );
+}
+
+/** keep only image ids that exist */
+export function cleanAnalysis(parsed: Analysis, images: ExtractedImage[]): Analysis {
+  const valid = new Set(images.map((i) => i.id));
+  for (const s of parsed.scenes) if (s.imageId && !valid.has(s.imageId)) s.imageId = null;
+  parsed.images = parsed.images.filter((i) => valid.has(i.id));
+  return parsed;
+}
+
+export async function analyzeBrochure(opts: AnalyzeOpts): Promise<Analysis> {
+  if (aiProvider() === "gemini") {
+    const { analyzeWithGemini } = await import("./gemini.js");
+    return analyzeWithGemini(opts);
+  }
   const client = new Anthropic();
   const pdfData = (await fs.readFile(opts.pdfPath)).toString("base64");
 
-  // embedded images first (photos and logos), then page renders
-  const order = { crop: 0, upload: 1, photo: 2, page: 3 } as const;
-  const forAi = [...opts.images].sort((a, b) => order[a.source] - order[b.source]).slice(0, MAX_IMAGES_FOR_AI);
+  const forAi = aiImages(opts.images);
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     {
@@ -56,17 +99,11 @@ export async function analyzeBrochure(opts: {
     const data = (await fs.readFile(path.join(opts.imagesDir, img.thumb))).toString("base64");
     content.push({
       type: "text",
-      text: `صورة id=${img.id} (${SOURCE_LABEL[img.source]}، صفحة ${img.page}، ${img.width}x${img.height})`,
+      text: imageCaption(img),
     });
     content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
   }
-  content.push({
-    type: "text",
-    text:
-      `النص المستخرج من الكتيب (للمساعدة في قراءة الأرقام بدقة):\n<brochure_text>\n${opts.text.slice(0, 60_000)}\n</brochure_text>\n\n` +
-      (opts.extraNotes ? `ملاحظات المستخدم: ${opts.extraNotes}\n\n` : "") +
-      `حلّل الكتيب واكتب السيناريو وفق التعليمات. معرّفات الصور المتاحة: ${forAi.map((i) => i.id).join(", ")}`,
-  });
+  content.push({ type: "text", text: finalPrompt(opts, forAi) });
 
   const response = await client.beta.messages.parse({
     model: MODEL,
@@ -87,9 +124,5 @@ export async function analyzeBrochure(opts: {
   const parsed = response.parsed_output;
   if (!parsed) throw new Error("تعذّر قراءة رد النموذج كبيانات منظمة.");
 
-  // keep only image ids that exist
-  const valid = new Set(opts.images.map((i) => i.id));
-  for (const s of parsed.scenes) if (s.imageId && !valid.has(s.imageId)) s.imageId = null;
-  parsed.images = parsed.images.filter((i) => valid.has(i.id));
-  return parsed;
+  return cleanAnalysis(parsed, opts.images);
 }

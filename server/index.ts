@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AnalysisSchema } from "../shared/plan.js";
 import { sampleAnalysis } from "../shared/sample-analysis.js";
 import { makeThumb } from "./pdf.js";
+import { aiName, aiProvider } from "./analyze.js";
 import { EDGE_VOICES } from "./tts.js";
 import { warmBundle } from "./render.js";
 import { authEnabled, loginGet, loginPost, logout, requireAuth } from "./auth.js";
@@ -39,7 +40,8 @@ app.use("/files/:id", (req: express.Request<{ id: string }>, res, next) => {
 
 app.get("/api/config", (_req, res) => {
   res.json({
-    claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
+    claude: !!aiProvider(),
+    aiName: aiName(),
     auth: authEnabled(),
     elevenlabs: !!process.env.ELEVENLABS_API_KEY,
     edgeVoices: EDGE_VOICES,

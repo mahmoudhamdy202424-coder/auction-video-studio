@@ -67,6 +67,7 @@ async function showHome() {
   state = null;
   app.replaceChildren($("#tpl-home").content.cloneNode(true));
   $("#no-key").hidden = config.claude;
+  if (config.aiName) $(".ai-name").textContent = config.aiName;
   const form = $("#upload-form");
   const drop = $("#drop");
   const input = $('input[name="pdf"]', form);

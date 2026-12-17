@@ -34,7 +34,7 @@ npm install
 cp .env.example .env
 ```
 
-ضع `ANTHROPIC_API_KEY` في ملف `.env`، ثم:
+ضع `GEMINI_API_KEY` أو `ANTHROPIC_API_KEY` في ملف `.env`، ثم:
 
 ```bash
 npm start
@@ -65,7 +65,8 @@ docker run -p 3000:3000 --env-file .env -v $(pwd)/data:/app/data auction-video-s
 1. ادخل [render.com](https://render.com) وسجّل الدخول بحساب GitHub.
 2. اختر **New ← Blueprint**، ثم اختر مستودع `auction-video-studio`.
 3. سيطلب منك Render قيم المتغيرات:
-   - `ANTHROPIC_API_KEY`: مفتاح Claude API من [platform.claude.com](https://platform.claude.com).
+   - `GEMINI_API_KEY`: مفتاح Google Gemini من [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (فيه خطة مجانية).
+   - أو `ANTHROPIC_API_KEY`: مفتاح Claude API من [platform.claude.com](https://platform.claude.com). يكفي مفتاح واحد منهما.
    - `APP_PASSWORD`: كلمة السر التي ستعطيها لأصدقائك.
    - `ELEVENLABS_API_KEY`: اتركه فارغًا إن لم تستخدم ElevenLabs.
 4. اضغط **Apply**، وانتظر انتهاء البناء (حوالي 5–10 دقائق أول مرة).
@@ -80,7 +81,7 @@ docker run -p 3000:3000 --env-file .env -v $(pwd)/data:/app/data auction-video-s
 
 ### على أي سيرفر يدعم Docker (VPS، Railway، Fly.io...)
 
-استخدم الـ `Dockerfile`، واضبط المتغيرات `ANTHROPIC_API_KEY` و`APP_PASSWORD` و`SESSION_SECRET`، واربط مجلد `/app/data` بقرص دائم حتى لا تضيع المشاريع عند إعادة التشغيل. يحتاج السيرفر 2 جيجابايت ذاكرة على الأقل.
+استخدم الـ `Dockerfile`، واضبط المتغيرات `GEMINI_API_KEY` (أو `ANTHROPIC_API_KEY`) و`APP_PASSWORD` و`SESSION_SECRET`، واربط مجلد `/app/data` بقرص دائم حتى لا تضيع المشاريع عند إعادة التشغيل. يحتاج السيرفر 2 جيجابايت ذاكرة على الأقل.
 
 ## الوضع التجريبي
 

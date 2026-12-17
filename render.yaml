@@ -11,6 +11,9 @@ services:
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
+      # one of the two AI keys is enough (Gemini is used when only it is set)
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: APP_PASSWORD
