@@ -58,6 +58,17 @@ docker run -p 3000:3000 --env-file .env -v $(pwd)/data:/app/data auction-video-s
 
 الموقع محمي بكلمة سر عند ضبط `APP_PASSWORD`. **اضبطها دائمًا قبل نشر الرابط**، لأن كل تحليل يستهلك من رصيد حسابك في Claude API.
 
+### على GitHub Codespaces (مجاني بدون بطاقة، للتجربة)
+
+حساب GitHub المجاني فيه 60 ساعة شهريًا على جهاز بمعالجين و8 جيجابايت ذاكرة.
+
+1. أضف المفاتيح من [github.com/settings/codespaces](https://github.com/settings/codespaces) ← **New secret**: `GEMINI_API_KEY` و`APP_PASSWORD`، واختر لها هذا المستودع.
+2. في صفحة المستودع: **Code ← Codespaces ← Create codespace on main**.
+3. انتظر التجهيز (5–10 دقائق أول مرة)؛ الموقع يبدأ تلقائيًا على المنفذ 3000.
+4. من تبويب **Ports**: كليك يمين على 3000 ← **Port Visibility ← Public**، وانسخ الرابط لأصدقائك.
+
+> الـ Codespace يتوقف بعد 30 دقيقة بدون نشاط في المحرر، وتشغيله ثانية من نفس المكان يعيد الموقع.
+
 ### على Hugging Face Spaces (مجاني بدون بطاقة)
 
 سيرفر مجاني بمعالجين و16 جيجابايت ذاكرة، فيكفي لإنتاج الفيديو بدقة 1080×1920 كاملة.
