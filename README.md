@@ -58,7 +58,19 @@ docker run -p 3000:3000 --env-file .env -v $(pwd)/data:/app/data auction-video-s
 
 الموقع محمي بكلمة سر عند ضبط `APP_PASSWORD`. **اضبطها دائمًا قبل نشر الرابط**، لأن كل تحليل يستهلك من رصيد حسابك في Claude API.
 
-### على Render (الأسهل)
+### على Hugging Face Spaces (مجاني بدون بطاقة)
+
+سيرفر مجاني بمعالجين و16 جيجابايت ذاكرة، فيكفي لإنتاج الفيديو بدقة 1080×1920 كاملة.
+
+1. أنشئ حسابًا على [huggingface.co](https://huggingface.co)، ثم **New Space**، واختر **Docker ← Blank**.
+2. ارفع للـ Space الملفين `deploy/huggingface/Dockerfile` و`deploy/huggingface/README.md` (من **Files ← Add file**).
+3. من **Settings ← Variables and secrets** أضف هذه القيم كـ **Secrets**: `GEMINI_API_KEY` (أو `ANTHROPIC_API_KEY`)، و`APP_PASSWORD`، و`SESSION_SECRET`.
+4. إن كان مستودع GitHub خاصًا، أضف أيضًا Secret اسمه `GITHUB_TOKEN` (توكن GitHub بصلاحية قراءة المستودع).
+5. بعد كل تحديث للكود على GitHub: **Settings ← Factory rebuild**.
+
+> المشاريع على Spaces المجانية لا تبقى بعد إعادة التشغيل، والـ Space ينام بعد 48 ساعة بلا استخدام.
+
+### على Render
 
 المشروع فيه ملف `render.yaml` جاهز:
 

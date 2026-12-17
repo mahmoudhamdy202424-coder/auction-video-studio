@@ -85,15 +85,17 @@ export async function loginPost(req: Request, res: Response) {
     await new Promise((r) => setTimeout(r, 1000)); // slow down guessing
     return res.status(401).type("html").send(loginPage("كلمة السر غير صحيحة"));
   }
-  const secure = req.secure ? "; Secure" : "";
+  // over HTTPS the cookie must also work inside an iframe (Hugging Face shows Spaces in one)
+  const site = req.secure ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax";
   res.setHeader(
     "Set-Cookie",
-    `${COOKIE}=${encodeURIComponent(cookieValue())}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE_DAYS * 86400}${secure}`,
+    `${COOKIE}=${encodeURIComponent(cookieValue())}; Path=/; HttpOnly; ${site}; Max-Age=${MAX_AGE_DAYS * 86400}`,
   );
   res.redirect("/");
 }
 
-export function logout(_req: Request, res: Response) {
-  res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+export function logout(req: Request, res: Response) {
+  const site = req.secure ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax";
+  res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; ${site}; Max-Age=0`);
   res.redirect("/login");
 }
