@@ -4,7 +4,8 @@
 cd "$(dirname "$0")/.."
 export RENDER_CONCURRENCY="${RENDER_CONCURRENCY:-2}"
 pkill -f "tsx server/index.ts" 2>/dev/null || true
-nohup npm start > /tmp/site.log 2>&1 &
+# setsid: keep the server alive after this start script exits
+setsid nohup npm start > /tmp/site.log 2>&1 < /dev/null &
 # try to make the link public so friends can open it (otherwise do it from the Ports tab)
 if [ -n "$CODESPACE_NAME" ]; then
   (sleep 15 && gh codespace ports visibility 3000:public -c "$CODESPACE_NAME" >/dev/null 2>&1) &
