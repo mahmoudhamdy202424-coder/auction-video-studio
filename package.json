@@ -7,7 +7,8 @@
     "start": "tsx server/index.ts",
     "dev": "tsx watch server/index.ts",
     "studio": "remotion studio remotion/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle": "remotion bundle remotion/index.ts --out-dir build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

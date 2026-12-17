@@ -11,6 +11,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
+# prebuild the video template so the server never runs webpack (saves memory)
+RUN npm run bundle
 # download Remotion's headless Chrome at build time
 RUN npx remotion browser ensure
 
