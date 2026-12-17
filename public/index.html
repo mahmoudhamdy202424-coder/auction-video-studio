@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>استوديو فيديوهات المزادات</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark"></span>
+      <div>
+        <h1>استوديو فيديوهات المزادات</h1>
+        <p>ارفع كتيب المزاد ← تحليل واستخراج الصور ← سيناريو وتعليق صوتي ← فيديو جاهز للنشر</p>
+      </div>
+    </div>
+    <nav>
+      <a href="#/" class="btn ghost">مشروع جديد</a>
+    </nav>
+  </header>
+
+  <main id="app"></main>
+
+  <template id="tpl-home">
+    <section class="card upload">
+      <h2>١. ارفع كتيب المزاد</h2>
+      <form id="upload-form">
+        <label class="drop" id="drop">
+          <input type="file" name="pdf" accept="application/pdf" required hidden />
+          <div class="drop-icon">PDF</div>
+          <div class="drop-text">اسحب ملف الكتيب هنا أو اضغط للاختيار</div>
+          <div class="drop-file muted"></div>
+        </label>
+        <label class="field">
+          <span>ملاحظات للمخرج (اختياري)</span>
+          <textarea name="notes" rows="2" placeholder="مثال: ركّز على قرب الأرض من طريق الملك فهد، واجعل الفيديو 45 ثانية"></textarea>
+        </label>
+        <div class="row">
+          <label class="radio"><input type="radio" name="mode" value="ai" checked /> تحليل الكتيب بالذكاء الاصطناعي (Claude)</label>
+          <label class="radio"><input type="radio" name="mode" value="sample" /> سيناريو تجريبي (لكتيب «أيقونة الرياض» فقط — بدون مفتاح API)</label>
+        </div>
+        <div class="warn" id="no-key" hidden>لم يتم ضبط مفتاح Claude API على الخادم (ANTHROPIC_API_KEY)؛ التحليل الآلي لن يعمل حتى يُضبط.</div>
+        <button class="btn primary" type="submit">ابدأ</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>المشاريع السابقة</h2>
+      <div id="projects" class="projects"><p class="muted">لا توجد مشاريع بعد.</p></div>
+    </section>
+  </template>
+
+  <template id="tpl-project">
+    <section class="card status-card">
+      <div class="status-head">
+        <h2 id="p-name"></h2>
+        <span id="p-status" class="badge"></span>
+      </div>
+      <div class="steps" id="steps"></div>
+      <div class="progress"><div id="p-bar"></div></div>
+      <p id="p-msg" class="muted"></p>
+      <div id="p-error" class="error" hidden></div>
+      <div id="p-error-actions" class="row" hidden>
+        <button class="btn" data-act="retry">إعادة المحاولة</button>
+        <button class="btn ghost" data-act="sample">استخدام السيناريو التجريبي</button>
+      </div>
+    </section>
+
+    <section class="card video-card" id="video-card" hidden>
+      <h2>الفيديو</h2>
+      <div class="video-wrap">
+        <video id="video" controls playsinline></video>
+        <div class="video-side">
+          <a id="download" class="btn primary" download>تحميل الفيديو MP4</a>
+          <p class="muted">عدّل السيناريو أو الصور بالأسفل ثم اضغط «إنشاء الفيديو» مرة أخرى لإصدار نسخة جديدة.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="editor" hidden>
+      <section class="card">
+        <div class="section-head">
+          <h2>٢. بيانات المزاد</h2>
+          <span class="muted">استُخرجت من الكتيب — راجعها وصحّحها إن لزم</span>
+        </div>
+        <div class="grid" id="auction-form"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>٣. السيناريو والمشاهد</h2>
+          <div class="row">
+            <span class="muted" id="dur-estimate"></span>
+            <button class="btn ghost" data-act="add-scene">+ مشهد</button>
+          </div>
+        </div>
+        <div id="scenes" class="scenes"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>الصور المستخرجة</h2>
+          <div class="row">
+            <label class="btn ghost">رفع صورة<input type="file" accept="image/*" data-upload="image" hidden /></label>
+            <label class="btn ghost">رفع شعار<input type="file" accept="image/*" data-upload="logo" hidden /></label>
+          </div>
+        </div>
+        <p class="muted">اضغط على ★ لاختيار الصورة كشعار يظهر في نهاية الفيديو (حتى 3 شعارات).</p>
+        <div id="gallery" class="gallery"></div>
+      </section>
+
+      <section class="card">
+        <h2>٤. التعليق الصوتي والإخراج</h2>
+        <div class="grid">
+          <label class="field"><span>مزود الصوت</span>
+            <select id="voice-provider">
+              <option value="edge">أصوات Microsoft العربية (مجاني)</option>
+              <option value="elevenlabs">ElevenLabs (جودة أعلى — يحتاج مفتاح)</option>
+              <option value="none">بدون تعليق صوتي</option>
+            </select>
+          </label>
+          <label class="field" id="voice-edge-wrap"><span>الصوت</span><select id="voice-edge"></select></label>
+          <label class="field" id="voice-11-wrap" hidden><span>Voice ID في ElevenLabs</span><input id="voice-11" dir="ltr" /></label>
+          <label class="field"><span>سرعة القراءة <b id="rate-val"></b></span><input type="range" id="rate" min="-20" max="25" step="5" /></label>
+          <label class="field check"><input type="checkbox" id="captions" /> إظهار نص التعليق كترجمة أسفل الشاشة</label>
+          <div class="field">
+            <span>موسيقى خلفية (اختياري)</span>
+            <div class="row">
+              <label class="btn ghost">رفع ملف صوتي<input type="file" accept="audio/*" data-upload="music" hidden /></label>
+              <span id="music-name" class="muted"></span>
+              <button class="btn link" data-act="remove-music" hidden id="remove-music">إزالة</button>
+            </div>
+          </div>
+          <label class="field"><span>لون الخلفية</span><input type="color" id="c-primary" /></label>
+          <label class="field"><span>اللون المميز</span><input type="color" id="c-accent" /></label>
+        </div>
+        <div class="actions">
+          <button class="btn" data-act="save">حفظ التعديلات</button>
+          <button class="btn ghost" data-act="reanalyze">إعادة التحليل بالذكاء الاصطناعي</button>
+          <button class="btn primary big" data-act="render">🎬 إنشاء الفيديو</button>
+        </div>
+      </section>
+    </div>
+  </template>
+
+  <dialog id="picker">
+    <div class="picker-head">
+      <h3>اختر صورة الخلفية</h3>
+      <button class="btn link" data-close>إغلاق</button>
+    </div>
+    <div class="gallery" id="picker-grid"></div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
