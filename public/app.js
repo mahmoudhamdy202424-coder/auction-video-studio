@@ -47,6 +47,30 @@ async function api(path, opts = {}) {
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
+/** Sends a file in 1 MB pieces (some proxies refuse large uploads) and returns its uploadId. */
+async function sendFile(file, onProgress) {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const CHUNK = 1024 * 1024;
+  const total = Math.max(1, Math.ceil(file.size / CHUNK));
+  for (let i = 0; i < total; i++) {
+    await api("/api/uploads", {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream", "x-upload-id": id, "x-chunk-index": String(i) },
+      body: file.slice(i * CHUNK, (i + 1) * CHUNK),
+    });
+    onProgress?.(Math.round(((i + 1) / total) * 100));
+  }
+  return id;
+}
+
+/** FormData where the file field is replaced by a chunked upload reference */
+async function withUploadedFile(fd, field, file, onProgress) {
+  fd.delete(field);
+  fd.append("uploadId", await sendFile(file, onProgress));
+  fd.append("fileName", file.name);
+  return fd;
+}
+
 const jsonOpts = (method, body) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fileUrl = (img) => `/files/${state.id}/images/${img.thumb}`;
@@ -88,7 +112,10 @@ async function showHome() {
     btn.disabled = true;
     btn.textContent = "جاري الرفع...";
     try {
-      const { id } = await api("/api/projects", { method: "POST", body: new FormData(form) });
+      const fd = new FormData(form);
+      const pdf = input.files[0];
+      if (pdf) await withUploadedFile(fd, "pdf", pdf, (pct) => (btn.textContent = `جاري الرفع ${pct}%`));
+      const { id } = await api("/api/projects", { method: "POST", body: fd });
       location.hash = `#/p/${id}`;
     } catch (e) {
       alert(e.message);
@@ -357,14 +384,14 @@ function bindProjectActions() {
       const fd = new FormData();
       try {
         if (t.dataset.upload === "music") {
-          fd.append("music", f);
+          await withUploadedFile(fd, "music", f);
           await api(`/api/projects/${state.id}/music`, { method: "POST", body: fd });
           state.settings.music = "music";
           $("#music-name").textContent = "✓ " + f.name;
           $("#remove-music").hidden = false;
         } else {
           readEditor();
-          fd.append("image", f);
+          await withUploadedFile(fd, "image", f);
           fd.append("asLogo", t.dataset.upload === "logo" ? "1" : "0");
           await save();
           await api(`/api/projects/${state.id}/images`, { method: "POST", body: fd });

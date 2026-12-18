@@ -26,7 +26,50 @@ app.post("/login", loginPost);
 app.get("/logout", logout);
 app.use(requireAuth);
 
-const upload = multer({ dest: path.join(DATA_DIR, "..", "_uploads"), limits: { fileSize: 80 * 1024 * 1024 } });
+const UPLOADS = path.join(DATA_DIR, "..", "_uploads");
+const MAX_UPLOAD = 80 * 1024 * 1024;
+const multerUpload = multer({ dest: UPLOADS, limits: { fileSize: MAX_UPLOAD } });
+
+// Large files are sent in small chunks first (proxies such as GitHub Codespaces
+// reject big request bodies with HTTP 413), then referenced by uploadId.
+const UPLOAD_ID = /^[a-z0-9]{16,40}$/;
+app.post("/api/uploads", express.raw({ type: "application/octet-stream", limit: "3mb" }), async (req, res) => {
+  const id = String(req.headers["x-upload-id"] || "");
+  const index = Number(req.headers["x-chunk-index"]);
+  if (!UPLOAD_ID.test(id) || !Number.isInteger(index) || index < 0 || !Buffer.isBuffer(req.body))
+    return res.status(400).json({ error: "جزء غير صالح من الملف" });
+  const file = path.join(UPLOADS, `chunk-${id}`);
+  if (index === 0) await fs.writeFile(file, req.body);
+  else {
+    const size = await fs.stat(file).then((s) => s.size).catch(() => -1);
+    if (size < 0) return res.status(400).json({ error: "انقطع رفع الملف، حاول مرة أخرى" });
+    if (size + req.body.length > MAX_UPLOAD) {
+      await fs.rm(file, { force: true });
+      return res.status(413).json({ error: "الملف أكبر من 80 ميجابايت" });
+    }
+    await fs.appendFile(file, req.body);
+  }
+  res.json({ ok: true });
+});
+
+/** multipart file field, or a file previously sent to /api/uploads (body: uploadId, fileName) */
+const upload = {
+  single: (field: string): express.RequestHandler[] => [
+    multerUpload.single(field),
+    async (req, _res, next) => {
+      const id = String(req.body?.uploadId || "");
+      if (!req.file && UPLOAD_ID.test(id)) {
+        const file = path.join(UPLOADS, `chunk-${id}`);
+        if (await fs.stat(file).then(() => true).catch(() => false)) {
+          // multer gives names as latin1; keep the same convention
+          const name = Buffer.from(String(req.body.fileName || "file"), "utf8").toString("latin1");
+          req.file = { path: file, originalname: name } as Express.Multer.File;
+        }
+      }
+      next();
+    },
+  ],
+};
 
 app.use(express.static(path.join(here, "..", "public")));
 app.use("/fonts", express.static(path.join(here, "..", "node_modules", "@fontsource", "cairo")));
@@ -54,7 +97,7 @@ app.get("/api/projects", async (_req, res) => {
   res.json(all.map(({ id, name, createdAt, status, video }) => ({ id, name, createdAt, status, video })));
 });
 
-app.post("/api/projects", upload.single("pdf"), async (req, res) => {
+app.post("/api/projects", ...upload.single("pdf"), async (req, res) => {
   const f = req.file;
   if (!f) return res.status(400).json({ error: "أرفق ملف الكتيب بصيغة PDF" });
   const head = Buffer.alloc(5);
@@ -134,7 +177,7 @@ app.post("/api/projects/:id/analyze", async (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/projects/:id/images", upload.single("image"), async (req, res) => {
+app.post("/api/projects/:id/images", ...upload.single("image"), async (req, res) => {
   const p = await loadProject(String(req.params.id));
   const f = req.file;
   if (!p || !f) return res.status(400).json({ error: "أرفق صورة" });
@@ -161,7 +204,7 @@ app.post("/api/projects/:id/images", upload.single("image"), async (req, res) =>
   res.json({ id });
 });
 
-app.post("/api/projects/:id/music", upload.single("music"), async (req, res) => {
+app.post("/api/projects/:id/music", ...upload.single("music"), async (req, res) => {
   const p = await loadProject(String(req.params.id));
   const f = req.file;
   if (!p || !f) return res.status(400).json({ error: "أرفق ملفًا صوتيًا" });
